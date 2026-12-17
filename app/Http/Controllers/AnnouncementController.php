@@ -118,9 +118,15 @@ class AnnouncementController extends Controller
         }
     }
 
+    private function sanitizeSearch(?string $raw): string
+    {
+        $clean = preg_replace('/[\x00-\x1F\x7F<>"\'`\\\\]+/u', '', (string) $raw);
+        return mb_substr(trim((string) $clean), 0, 100);
+    }
+
     public function index(Request $request)
     {
-        $search   = mb_substr(trim((string) $request->input('search', '')), 0, 100);
+        $search   = $this->sanitizeSearch($request->input('search', ''));
         $category = (string) $request->input('category', '');
 
         if ($category !== '' && ! in_array($category, Announcement::ALLOWED_CATEGORIES, true)) {
@@ -143,7 +149,10 @@ class AnnouncementController extends Controller
             ->orderBy('is_priority', 'desc')
             ->latest()
             ->paginate(6)
-            ->withQueryString();
+            ->appends(array_filter([
+                'search'   => $search !== '' ? $search : null,
+                'category' => $category !== '' ? $category : null,
+            ]));
 
         return view('announcements.index', compact('announcements', 'search', 'category'));
     }
@@ -192,7 +201,7 @@ class AnnouncementController extends Controller
 
     public function adminIndex(Request $request)
     {
-        $search        = mb_substr(trim((string) $request->input('search', '')), 0, 100);
+        $search        = $this->sanitizeSearch($request->input('search', ''));
         $escapedSearch = $search !== '' ? $this->escapeLike($search) : '';
 
         $totalPengumuman = $this->managed()->count();
@@ -207,7 +216,9 @@ class AnnouncementController extends Controller
             ->orderBy('is_priority', 'desc')
             ->latest()
             ->paginate(10)
-            ->withQueryString();
+            ->appends(array_filter([
+                'search' => $search !== '' ? $search : null,
+            ]));
 
         return view('announcements.admin', compact(
             'announcements',

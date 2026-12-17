@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Hash;
 
 class CaptchaController extends Controller
 {
@@ -63,7 +62,7 @@ class CaptchaController extends Controller
             $code .= self::CHARSET[random_int(0, $maxIndex)];
         }
 
-        $request->session()->put('captcha_hash', Hash::make(strtoupper($code)));
+        $request->session()->put('captcha_hash', self::hashCode($code));
         $request->session()->put('captcha_expires_at', time() + self::TTL_SECONDS);
 
         $headers = [
@@ -95,11 +94,17 @@ class CaptchaController extends Controller
         }
 
         $cleanInput = strtoupper(trim((string) $input));
-        if ($cleanInput === '') {
+        if (! preg_match('/^[A-Z0-9]{6}$/', $cleanInput)) {
             return false;
         }
 
-        return Hash::check($cleanInput, $hash);
+        return hash_equals($hash, self::hashCode($cleanInput));
+    }
+
+    private static function hashCode(string $code): string
+    {
+        $key = (string) config('app.key', 'captcha-fallback-key');
+        return hash_hmac('sha256', strtoupper($code), $key);
     }
 
     private function renderPng(string $code): ?string

@@ -29,8 +29,8 @@ class ActivityLogController extends Controller
             $status = '';
         }
 
-        $action = strtoupper(trim((string) $request->input('action', '')));
-        $search = mb_substr(trim((string) $request->input('search', '')), 0, 100);
+        $action = strtoupper(trim((string) preg_replace('/[\x00-\x1F\x7F<>"\'`\\\\]+/u', '', (string) $request->input('action', ''))));
+        $search = mb_substr(trim((string) preg_replace('/[\x00-\x1F\x7F<>"\'`\\\\]+/u', '', (string) $request->input('search', ''))), 0, 100);
 
         $totalLogs    = ActivityLog::count();
         $totalSuccess = ActivityLog::where('status', 'SUCCESS')->count();
@@ -63,7 +63,11 @@ class ActivityLogController extends Controller
             })
             ->orderByDesc('id')
             ->paginate(20)
-            ->withQueryString();
+            ->appends(array_filter([
+                'status' => $status !== '' ? $status : null,
+                'action' => $action !== '' ? $action : null,
+                'search' => $search !== '' ? $search : null,
+            ]));
 
         return view('announcements.logs', compact(
             'logs',

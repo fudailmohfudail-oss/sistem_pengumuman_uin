@@ -6,8 +6,11 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CaptchaController;
 
-// Halaman Publik (dengan Rate Limiting dasar - OWASP A04)
-Route::middleware(['throttle:60,1'])->group(function () {
+// Healthcheck ringan tanpa memuat asset CDN eksternal
+Route::get('/up', fn () => response()->json(['status' => 'ok']))->name('health');
+
+// Halaman Publik (dengan Rate Limiting - OWASP A04)
+Route::middleware(['throttle:300,1'])->group(function () {
     Route::get('/', [AnnouncementController::class, 'index'])->name('user.index');
     Route::get('/pengumuman/{id}', [AnnouncementController::class, 'show'])
         ->whereNumber('id')
@@ -25,7 +28,7 @@ Route::get('/captcha/image', [CaptchaController::class, 'image'])
 // Rute Autentikasi Admin (Login Terpadu + Verifikasi 2FA OTP Khusus Super Admin + Logout)
 Route::get('/admin/login', [AuthController::class, 'showLoginForm'])->name('admin.login');
 Route::post('/admin/login', [AuthController::class, 'login'])
-    ->middleware('throttle:20,1')
+    ->middleware('throttle:60,1')
     ->name('admin.login.submit');
 
 Route::get('/admin/verify-otp', [AuthController::class, 'showOtpForm'])->name('admin.otp.form');

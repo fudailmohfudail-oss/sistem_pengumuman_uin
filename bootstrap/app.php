@@ -8,16 +8,21 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
-        health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
         // Global middleware agar respons 404/error/healthcheck (/up) juga menerima security headers
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
-        // Nonaktifkan cookie XSRF-TOKEN (non-HttpOnly) yang tidak digunakan; @csrf form tetap aktif penuh
-        $middleware->web(replace: [
-            \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => \App\Http\Middleware\VerifyCsrfToken::class,
-        ]);
+        // Set session cookie Secure otomatis saat diakses lewat HTTPS / Cloudflare Tunnel (sebelum StartSession)
+        // serta nonaktifkan cookie XSRF-TOKEN (non-HttpOnly) karena seluruh form memakai @csrf hidden input
+        $middleware->web(
+            prepend: [
+                \App\Http\Middleware\ConfigureSecureSessionCookie::class,
+            ],
+            replace: [
+                \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => \App\Http\Middleware\VerifyCsrfToken::class,
+            ],
+        );
 
         $trustedProxies = env('TRUSTED_PROXIES');
         if (is_string($trustedProxies) && trim($trustedProxies) !== '') {

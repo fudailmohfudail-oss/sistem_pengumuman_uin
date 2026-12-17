@@ -10,4 +10,4 @@
     @csrf
 </form>
 
-<script src="{{ asset('js/session-guard.js') }}" defer></script>
+<script src="{{ asset('js/session-guard.js') }}?v={{ filemtime(public_path('js/session-guard.js')) }}" defer></script>

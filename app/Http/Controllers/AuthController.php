@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Validator;
 use Throwable;
 
 class AuthController extends Controller
@@ -49,21 +50,15 @@ class AuthController extends Controller
     // - category_admin -> Langsung masuk ke dashboard kategorinya (tanpa OTP)
     public function login(Request $request)
     {
-        $request->validate([
-            'email'    => ['required', 'string', 'max:150', 'email', 'regex:/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/'],
-            'password' => ['required', 'string', 'max:128'],
-            'captcha'  => ['required', 'string', 'regex:/^[A-Za-z0-9]{6}$/'],
-        ], [
-            'email.regex'      => 'Format alamat email tidak valid.',
-            'captcha.required' => 'Kode keamanan (CAPTCHA) wajib diisi.',
-            'captcha.regex'    => 'Kode keamanan (CAPTCHA) harus terdiri dari 6 huruf/angka.',
-        ]);
-
-        $email       = strtolower(trim((string) $request->input('email')));
-        $throttleKey = 'admin-login:' . sha1($email . '|' . $request->ip());
+        $rawEmail    = strtolower(trim((string) $request->input('email', '')));
+        $safeOldEmail = preg_match('/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/', $rawEmail) === 1
+            ? $rawEmail
+            : null;
+        $throttleKey = 'admin-login:' . sha1(($safeOldEmail ?? 'invalid') . '|' . $request->ip());
 
         // 1. Cek Brute Force / Account Lockout (OWASP A04 & A07)
         if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)) {
+            $request->session()->forget(['captcha_hash', 'captcha_expires_at']);
             $seconds = RateLimiter::availableIn($throttleKey);
             $minutes = (int) ceil($seconds / 60);
 
@@ -73,29 +68,43 @@ class AuthController extends Controller
                 'WARNING',
                 "Percobaan login diblokir sementara ({$seconds} detik tersisa) karena terlalu banyak gagal login.",
                 null,
-                $email
+                $safeOldEmail ?? '[invalid-email]'
             );
 
-            return back()
-                ->withInput($request->only('email'))
-                ->with('error', "Terlalu banyak percobaan login gagal. Coba lagi dalam {$minutes} menit ({$seconds} detik).");
+            $redir = redirect()->route('admin.login');
+            if ($safeOldEmail !== null) {
+                $redir->withInput(['email' => $safeOldEmail]);
+            }
+            return $redir->with('error', "Terlalu banyak percobaan login gagal. Coba lagi dalam {$minutes} menit ({$seconds} detik).");
         }
 
-        // 2. Verifikasi CAPTCHA sekali pakai
-        if (! CaptchaController::verify($request, $request->input('captcha'))) {
+        // 2. Validasi format masukan tanpa membocorkan perbedaan error per field (anti-differential / SQLi false positive)
+        $validator = Validator::make($request->all(), [
+            'email'    => ['required', 'string', 'max:150', 'email', 'regex:/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/'],
+            'password' => ['required', 'string', 'max:128'],
+            'captcha'  => ['required', 'string', 'regex:/^[A-Za-z0-9]{6}$/'],
+        ]);
+
+        if ($validator->fails() || ! CaptchaController::verify($request, (string) $request->input('captcha'))) {
+            $request->session()->forget(['captcha_hash', 'captcha_expires_at']);
+
             ActivityLogger::record(
                 $request,
                 'CAPTCHA_FAILED',
                 'FAILED',
-                'Kode CAPTCHA tidak valid atau sudah kedaluwarsa.',
+                'Format masukan atau kode CAPTCHA tidak valid / kedaluwarsa.',
                 null,
-                $email
+                $safeOldEmail ?? '[invalid-email]'
             );
 
-            return back()
-                ->withInput($request->only('email'))
-                ->with('error', 'Kode keamanan (CAPTCHA) salah atau sudah kedaluwarsa. Silakan coba lagi.');
+            $redir = redirect()->route('admin.login');
+            if ($safeOldEmail !== null) {
+                $redir->withInput(['email' => $safeOldEmail]);
+            }
+            return $redir->with('error', 'Kode keamanan (CAPTCHA) atau format masukan tidak valid. Silakan coba lagi.');
         }
+
+        $email = $rawEmail;
 
         // 3. Cek kredensial user (dengan proteksi timing attack)
         $user       = User::where('email', $email)->first();

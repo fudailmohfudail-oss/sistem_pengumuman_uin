@@ -13,16 +13,24 @@ $uri = rawurldecode(
     (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/')
 );
 
+$isHttps = (! empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+    || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+
 if ($realPublic !== false && $uri !== '/' && ! str_contains($uri, "\0")) {
     // Blokir akses langsung ke dotfile (/.htaccess, /.env, /.git) dan file sensitif pada built-in server
     if (preg_match('#/\.|\.(env|sql|sqlite|log|ini|bak|swp|md|lock)$#i', $uri)) {
         http_response_code(404);
+        if (function_exists('header_remove')) {
+            @header_remove('X-Powered-By');
+        }
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Cross-Origin-Resource-Policy: same-origin');
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'self'");
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         header('Content-Type: text/plain; charset=utf-8');
-        $isHttpsBlocked = (! empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
-        if ($isHttpsBlocked) {
+        if ($isHttps) {
             header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
         }
         echo 'Not Found';
@@ -72,17 +80,10 @@ if ($realPublic !== false && $uri !== '/' && ! str_contains($uri, "\0")) {
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Cross-Origin-Resource-Policy: same-origin');
         header('X-Permitted-Cross-Domain-Policies: none');
+        header('Cache-Control: no-cache, must-revalidate');
 
-        $isHttps = (! empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
         if ($isHttps) {
             header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
-        }
-
-        if (in_array($ext, ['css', 'js', 'woff2', 'woff', 'ttf', 'png', 'jpg', 'jpeg', 'webp', 'svg', 'ico'], true)) {
-            header('Cache-Control: public, max-age=86400');
-        } else {
-            header('Cache-Control: no-cache');
         }
 
         if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'HEAD') {

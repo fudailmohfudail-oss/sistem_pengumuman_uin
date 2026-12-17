@@ -1,4 +1,4 @@
-﻿/* Self-hosted fonts (latin) — eliminates external Google Fonts CDN dependency & SRI warning */
+/* Self-hosted fonts (latin) — eliminates external Google Fonts CDN dependency & SRI warning */
 @font-face {
     font-family: 'IBM Plex Mono';
     font-style: normal;

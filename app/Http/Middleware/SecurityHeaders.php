@@ -37,8 +37,8 @@ class SecurityHeaders
         if (! $response->headers->has('Content-Security-Policy')) {
             $directives = [
                 "default-src 'self'",
-                "script-src 'self' https://cdn.jsdelivr.net",
-                "style-src 'self' https://cdn.jsdelivr.net",
+                "script-src 'self'",
+                "style-src 'self'",
                 "font-src 'self'",
                 "img-src 'self' data:",
                 "connect-src 'self'",
@@ -60,7 +60,7 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        if ($request->is('admin*')) {
+        if ($request->is('admin*') || $request->is('captcha*')) {
             $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
             $response->headers->set('Pragma', 'no-cache');
             $response->headers->set('Expires', '0');
