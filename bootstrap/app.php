@@ -14,6 +14,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Global middleware agar respons 404/error/healthcheck (/up) juga menerima security headers
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
+        // Nonaktifkan cookie XSRF-TOKEN (non-HttpOnly) yang tidak digunakan; @csrf form tetap aktif penuh
+        $middleware->web(replace: [
+            \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => \App\Http\Middleware\VerifyCsrfToken::class,
+        ]);
+
         $trustedProxies = env('TRUSTED_PROXIES');
         if (is_string($trustedProxies) && trim($trustedProxies) !== '') {
             $proxies = trim($trustedProxies) === '*'

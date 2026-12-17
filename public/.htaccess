@@ -12,6 +12,7 @@
         Header always setifempty X-Frame-Options "SAMEORIGIN"
         Header always setifempty Referrer-Policy "strict-origin-when-cross-origin"
         Header always setifempty Cross-Origin-Resource-Policy "same-origin"
+        Header always setifempty Strict-Transport-Security "max-age=31536000; includeSubDomains" "expr=%{HTTPS} == 'on' || %{HTTP:X-Forwarded-Proto} == 'https'"
     </IfModule>
 
     <FilesMatch "(^\.|\.(env|sql|sqlite|log|ini|bak|swp|json|lock|md)$)">

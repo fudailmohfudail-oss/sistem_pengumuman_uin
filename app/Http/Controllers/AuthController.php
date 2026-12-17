@@ -50,11 +50,13 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'email'    => ['required', 'email', 'max:150'],
+            'email'    => ['required', 'string', 'max:150', 'email', 'regex:/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/'],
             'password' => ['required', 'string', 'max:128'],
-            'captcha'  => ['required', 'string', 'max:10'],
+            'captcha'  => ['required', 'string', 'regex:/^[A-Za-z0-9]{6}$/'],
         ], [
+            'email.regex'      => 'Format alamat email tidak valid.',
             'captcha.required' => 'Kode keamanan (CAPTCHA) wajib diisi.',
+            'captcha.regex'    => 'Kode keamanan (CAPTCHA) harus terdiri dari 6 huruf/angka.',
         ]);
 
         $email       = strtolower(trim((string) $request->input('email')));

@@ -19,6 +19,10 @@ class SecurityHeaders
         $response->headers->remove('X-Powered-By');
         $response->headers->remove('Server');
 
+        $isHttps = $request->isSecure()
+            || strtolower((string) $request->header('X-Forwarded-Proto', '')) === 'https'
+            || str_starts_with(strtolower((string) config('app.url', '')), 'https://');
+
         if (! $response->headers->has('X-Frame-Options')) {
             $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         }
@@ -34,8 +38,8 @@ class SecurityHeaders
             $directives = [
                 "default-src 'self'",
                 "script-src 'self' https://cdn.jsdelivr.net",
-                "style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com",
-                "font-src 'self' https://fonts.gstatic.com",
+                "style-src 'self' https://cdn.jsdelivr.net",
+                "font-src 'self'",
                 "img-src 'self' data:",
                 "connect-src 'self'",
                 "frame-src 'self'",
@@ -45,14 +49,14 @@ class SecurityHeaders
                 "form-action 'self'",
             ];
 
-            if ($request->isSecure()) {
+            if ($isHttps) {
                 $directives[] = 'upgrade-insecure-requests';
             }
 
             $response->headers->set('Content-Security-Policy', implode('; ', $directives));
         }
 
-        if ($request->isSecure()) {
+        if ($isHttps) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
@@ -60,6 +64,13 @@ class SecurityHeaders
             $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
             $response->headers->set('Pragma', 'no-cache');
             $response->headers->set('Expires', '0');
+        }
+
+        // Kosongkan body HTML bawaan Symfony pada respons 3xx (mencegah peringatan ZAP "Big Redirect Detected")
+        if ($response->isRedirection()) {
+            $response->setContent('');
+            $response->headers->remove('Content-Type');
+            $response->headers->set('Content-Length', '0');
         }
 
         return $response;
