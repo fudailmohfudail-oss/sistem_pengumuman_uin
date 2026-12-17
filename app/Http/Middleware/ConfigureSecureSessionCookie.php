@@ -12,6 +12,7 @@ class ConfigureSecureSessionCookie
     {
         $isHttps = $request->isSecure()
             || strtolower((string) $request->header('X-Forwarded-Proto', '')) === 'https'
+            || str_contains(strtolower((string) $request->header('CF-Visitor', '')), '"https"')
             || str_starts_with(strtolower((string) config('app.url', '')), 'https://');
 
         if ($isHttps) {

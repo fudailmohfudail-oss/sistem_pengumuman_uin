@@ -102,6 +102,6 @@
     </div>
 
     @include('partials.foot-assets')
-    <script src="{{ asset('js/login.js') }}?v={{ filemtime(public_path('js/login.js')) }}" defer></script>
+    <script src="{{ asset('js/login.js') }}?v={{ substr((string) md5_file(public_path('js/login.js')), 0, 8) }}" defer></script>
 </body>
 </html>

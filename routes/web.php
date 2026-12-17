@@ -9,8 +9,16 @@ use App\Http\Controllers\CaptchaController;
 // Healthcheck ringan tanpa memuat asset CDN eksternal
 Route::get('/up', fn () => response()->json(['status' => 'ok']))->name('health');
 
+// robots.txt dilayani lewat Laravel agar selalu membawa seluruh Security Headers (HSTS, nosniff, CSP)
+Route::get('/robots.txt', function () {
+    return response("User-agent: *\nDisallow: /admin\n", 200, [
+        'Content-Type'  => 'text/plain; charset=utf-8',
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+    ]);
+})->name('robots');
+
 // Halaman Publik (dengan Rate Limiting - OWASP A04)
-Route::middleware(['throttle:300,1'])->group(function () {
+Route::middleware(['throttle:600,1'])->group(function () {
     Route::get('/', [AnnouncementController::class, 'index'])->name('user.index');
     Route::get('/pengumuman/{id}', [AnnouncementController::class, 'show'])
         ->whereNumber('id')
@@ -28,7 +36,7 @@ Route::get('/captcha/image', [CaptchaController::class, 'image'])
 // Rute Autentikasi Admin (Login Terpadu + Verifikasi 2FA OTP Khusus Super Admin + Logout)
 Route::get('/admin/login', [AuthController::class, 'showLoginForm'])->name('admin.login');
 Route::post('/admin/login', [AuthController::class, 'login'])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:300,1')
     ->name('admin.login.submit');
 
 Route::get('/admin/verify-otp', [AuthController::class, 'showOtpForm'])->name('admin.otp.form');

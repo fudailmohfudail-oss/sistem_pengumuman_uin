@@ -14,7 +14,8 @@ $uri = rawurldecode(
 );
 
 $isHttps = (! empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-    || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
+    || str_contains(strtolower((string) ($_SERVER['HTTP_CF_VISITOR'] ?? '')), '"https"');
 
 if ($realPublic !== false && $uri !== '/' && ! str_contains($uri, "\0")) {
     // Blokir akses langsung ke dotfile (/.htaccess, /.env, /.git) dan file sensitif pada built-in server

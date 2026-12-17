@@ -1,4 +1,5 @@
 @php
-    $bsJsVer = file_exists(public_path('vendor/bootstrap/bootstrap.bundle.min.js')) ? filemtime(public_path('vendor/bootstrap/bootstrap.bundle.min.js')) : '5.3.9';
+    $bsJsFull = public_path('vendor/bootstrap/bootstrap.bundle.min.js');
+    $bsJsVer  = is_file($bsJsFull) ? substr((string) md5_file($bsJsFull), 0, 8) : '539';
 @endphp
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}?v={{ $bsJsVer }}" defer></script>

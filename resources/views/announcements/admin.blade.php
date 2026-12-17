@@ -232,7 +232,7 @@
     @include('partials.public-footer')
 
     @include('partials.foot-assets')
-    <script src="{{ asset('js/admin.js') }}?v={{ filemtime(public_path('js/admin.js')) }}" defer></script>
+    <script src="{{ asset('js/admin.js') }}?v={{ substr((string) md5_file(public_path('js/admin.js')), 0, 8) }}" defer></script>
     @include('partials.session-guard')
 </body>
 </html>

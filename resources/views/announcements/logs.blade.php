@@ -283,7 +283,7 @@
     </div>
 
     @include('partials.foot-assets')
-    <script src="{{ asset('js/logs.js') }}?v={{ filemtime(public_path('js/logs.js')) }}" defer></script>
+    <script src="{{ asset('js/logs.js') }}?v={{ substr((string) md5_file(public_path('js/logs.js')), 0, 8) }}" defer></script>
     @include('partials.session-guard')
 </body>
 </html>

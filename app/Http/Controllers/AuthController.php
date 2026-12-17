@@ -88,20 +88,26 @@ class AuthController extends Controller
         if ($validator->fails() || ! CaptchaController::verify($request, (string) $request->input('captcha'))) {
             $request->session()->forget(['captcha_hash', 'captcha_expires_at']);
 
-            ActivityLogger::record(
-                $request,
-                'CAPTCHA_FAILED',
-                'FAILED',
-                'Format masukan atau kode CAPTCHA tidak valid / kedaluwarsa.',
-                null,
-                $safeOldEmail ?? '[invalid-email]'
-            );
-
-            $redir = redirect()->route('admin.login');
-            if ($safeOldEmail !== null) {
-                $redir->withInput(['email' => $safeOldEmail]);
+            // Batasi penulisan log DB untuk burst CAPTCHA_FAILED agar tidak menimbulkan DB lock/timing spike saat scan
+            $logBurstKey = 'captcha-log:' . sha1((string) $request->ip());
+            if (! RateLimiter::tooManyAttempts($logBurstKey, 5)) {
+                RateLimiter::hit($logBurstKey, 60);
+                ActivityLogger::record(
+                    $request,
+                    'CAPTCHA_FAILED',
+                    'FAILED',
+                    'Format masukan atau kode CAPTCHA tidak valid / kedaluwarsa.',
+                    null,
+                    $safeOldEmail ?? '[invalid-email]'
+                );
+            } else {
+                Log::notice('[SECURITY] CAPTCHA_FAILED (throttled DB audit)', [
+                    'ip' => $request->ip(),
+                ]);
             }
-            return $redir->with('error', 'Kode keamanan (CAPTCHA) atau format masukan tidak valid. Silakan coba lagi.');
+
+            return redirect()->route('admin.login')
+                ->with('error', 'Kode keamanan (CAPTCHA) atau format masukan tidak valid. Silakan coba lagi.');
         }
 
         $email = $rawEmail;
