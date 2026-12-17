@@ -5,6 +5,15 @@
 
     ServerSignature Off
 
+    <IfModule mod_headers.c>
+        Header always unset X-Powered-By
+        Header always unset Server
+        Header always setifempty X-Content-Type-Options "nosniff"
+        Header always setifempty X-Frame-Options "SAMEORIGIN"
+        Header always setifempty Referrer-Policy "strict-origin-when-cross-origin"
+        Header always setifempty Cross-Origin-Resource-Policy "same-origin"
+    </IfModule>
+
     <FilesMatch "(^\.|\.(env|sql|sqlite|log|ini|bak|swp|json|lock|md)$)">
         Require all denied
     </FilesMatch>

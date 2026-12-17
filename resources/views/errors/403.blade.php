@@ -3,17 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>403 - Akses Ditolak - UIN Datokarama Palu</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>403 &mdash; Akses Ditolak &mdash; UIN Datokarama Palu</title>
+    @include('partials.head-assets')
 </head>
-<body class="bg-light d-flex align-items-center justify-content-center" style="min-height: 100vh;">
-    <div class="card border-0 shadow-sm p-4 text-center" style="max-width: 460px; border-top: 4px solid #0b4619 !important;">
-        <h1 class="display-5 fw-bold text-dark mb-2">403</h1>
-        <h5 class="fw-semibold text-secondary mb-3">403 - Akses Ditolak</h5>
-        <p class="text-muted small mb-4">Anda tidak memiliki hak akses untuk membuka halaman atau sumber daya ini.</p>
-        <div>
-            <a href="{{ route('user.index') }}" class="btn btn-success btn-sm rounded-pill px-4">Kembali ke Beranda</a>
+<body class="theme-error">
+    <main class="error-sheet">
+        <div class="mb-3">
+            @include('partials.brand-mark', ['variant' => 'dark', 'size' => 36])
         </div>
-    </div>
+        <div class="error-code">403</div>
+        <div class="error-rule" aria-hidden="true"></div>
+        <h1 class="error-title">Akses Ditolak</h1>
+        <p class="error-desc">Anda tidak memiliki hak akses untuk membuka halaman atau sumber daya ini.</p>
+        <a href="{{ route('user.index') }}" class="btn-pine">Kembali ke Beranda</a>
+    </main>
 </body>
 </html>

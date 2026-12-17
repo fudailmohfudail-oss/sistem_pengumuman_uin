@@ -22,13 +22,20 @@ class ActivityLogger
         ?string $email = null,
         ?string $role = null
     ): void {
-        $resolvedUserId = $userId ?? (session('admin_user_id') ? (int) session('admin_user_id') : null);
-        $resolvedEmail  = $email ?? (session('admin_email') ?: null);
-        $resolvedRole   = $role ?? (session('admin_role') ?: null);
+        $sanitizeLog = static function (string $val): string {
+            return trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $val));
+        };
 
-        $ip         = (string) ($request->ip() ?? '0.0.0.0');
-        $userAgent  = mb_substr((string) ($request->userAgent() ?? 'Unknown'), 0, 255);
-        $cleanDesc  = mb_substr(trim($description), 0, 1000);
+        $resolvedUserId = $userId ?? (session('admin_user_id') ? (int) session('admin_user_id') : null);
+        $rawEmail       = $email ?? (session('admin_email') ?: null);
+        $resolvedEmail  = $rawEmail !== null ? mb_substr($sanitizeLog((string) $rawEmail), 0, 150) : null;
+        $rawRole        = $role ?? (session('admin_role') ?: null);
+        $resolvedRole   = $rawRole !== null ? mb_substr($sanitizeLog((string) $rawRole), 0, 50) : null;
+
+        $ip         = $sanitizeLog((string) ($request->ip() ?? '0.0.0.0'));
+        $userAgent  = mb_substr($sanitizeLog((string) ($request->userAgent() ?? 'Unknown')), 0, 255);
+        $cleanAct   = mb_substr(strtoupper($sanitizeLog($action)), 0, 80);
+        $cleanDesc  = mb_substr($sanitizeLog($description), 0, 1000);
         $normStatus = in_array(strtoupper($status), ['SUCCESS', 'FAILED', 'WARNING'], true)
             ? strtoupper($status)
             : 'SUCCESS';
@@ -38,7 +45,7 @@ class ActivityLogger
                 'user_id'     => $resolvedUserId,
                 'email'       => $resolvedEmail,
                 'role'        => $resolvedRole,
-                'action'      => mb_substr(strtoupper($action), 0, 80),
+                'action'      => $cleanAct,
                 'status'      => $normStatus,
                 'description' => $cleanDesc,
                 'ip_address'  => $ip,
@@ -46,24 +53,24 @@ class ActivityLogger
                 'created_at'  => now(),
             ]);
         } catch (Throwable $e) {
-            Log::warning('ActivityLogger DB write failed: ' . $e->getMessage());
+            Log::warning('ActivityLogger DB write failed: ' . $sanitizeLog($e->getMessage()));
         }
 
         $context = [
             'user_id' => $resolvedUserId,
             'email'   => $resolvedEmail,
             'role'    => $resolvedRole,
-            'action'  => $action,
+            'action'  => $cleanAct,
             'status'  => $normStatus,
             'ip'      => $ip,
         ];
 
         if ($normStatus === 'WARNING') {
-            Log::warning("[SECURITY] {$action}: {$cleanDesc}", $context);
+            Log::warning("[SECURITY] {$cleanAct}: {$cleanDesc}", $context);
         } elseif ($normStatus === 'FAILED') {
-            Log::notice("[SECURITY] {$action}: {$cleanDesc}", $context);
+            Log::notice("[SECURITY] {$cleanAct}: {$cleanDesc}", $context);
         } else {
-            Log::info("[AUDIT] {$action}: {$cleanDesc}", $context);
+            Log::info("[AUDIT] {$cleanAct}: {$cleanDesc}", $context);
         }
     }
 }

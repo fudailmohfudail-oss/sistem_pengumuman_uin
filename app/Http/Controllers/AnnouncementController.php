@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Services\ActivityLogger;
+use App\Services\AdminSessionValidator;
 use App\Services\SsrfProtectionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -54,6 +54,70 @@ class AnnouncementController extends Controller
         return $header === '%PDF-';
     }
 
+    private function hasDangerousPdfContent(UploadedFile $file): bool
+    {
+        $path = $file->getRealPath();
+        if (! $path || ! is_readable($path)) {
+            return true;
+        }
+
+        $handle = @fopen($path, 'rb');
+        if (! $handle) {
+            return true;
+        }
+        $data = fread($handle, 5 * 1024 * 1024 + 1024);
+        fclose($handle);
+
+        if (! is_string($data)) {
+            return true;
+        }
+
+        return (bool) preg_match('/\/(JavaScript|JS|Launch|RichMedia|XFA)(?=[\s\/<\[\(]|$)/i', $data);
+    }
+
+    private function resolveStoredPdfRelativePath(?string $storedPath): ?string
+    {
+        if (empty($storedPath)) {
+            return null;
+        }
+
+        $safeFileName = basename($storedPath);
+        if (! preg_match('/^[A-Za-z0-9._-]+\.pdf$/i', $safeFileName)) {
+            return null;
+        }
+
+        return 'documents/' . $safeFileName;
+    }
+
+    private function resolveVerifiedAbsolutePdfPath(string $relativePath): ?string
+    {
+        $disk = Storage::disk('local');
+        if (! $disk->exists($relativePath)) {
+            return null;
+        }
+
+        $realBase = realpath($disk->path('documents'));
+        $realFile = realpath($disk->path($relativePath));
+
+        if ($realBase === false || $realFile === false) {
+            return null;
+        }
+
+        if (! str_starts_with($realFile, $realBase . DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+
+        return $realFile;
+    }
+
+    private function deleteStoredPdf(?string $storedPath): void
+    {
+        $relativePath = $this->resolveStoredPdfRelativePath($storedPath);
+        if ($relativePath !== null && $this->resolveVerifiedAbsolutePdfPath($relativePath) !== null) {
+            Storage::disk('local')->delete($relativePath);
+        }
+    }
+
     public function index(Request $request)
     {
         $search   = mb_substr(trim((string) $request->input('search', '')), 0, 100);
@@ -92,21 +156,7 @@ class AnnouncementController extends Controller
 
     public function document(Request $request, $id)
     {
-        $isAdmin = (bool) session('admin_logged_in') && (
-            session('admin_role') === 'category' ||
-            (session('admin_role') === 'super' && (bool) session('admin_otp_verified'))
-        );
-
-        if ($isAdmin && session('admin_user_id')) {
-            $uid          = (int) session('admin_user_id');
-            $sessionToken = (string) session('active_session_token', '');
-            $latestToken  = (string) Cache::get("active_session_user_{$uid}", '');
-            if ($sessionToken === '' || $latestToken === '' || ! hash_equals($latestToken, $sessionToken)) {
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-                $isAdmin = false;
-            }
-        }
+        $isAdmin = AdminSessionValidator::validate($request, true)['valid'];
 
         if ($isAdmin) {
             $announcement = $this->managed()->findOrFail($id);
@@ -114,25 +164,29 @@ class AnnouncementController extends Controller
             $announcement = Announcement::where('status', 'published')->findOrFail($id);
         }
 
-        if (empty($announcement->file_pdf)) {
+        $relativePath = $this->resolveStoredPdfRelativePath($announcement->file_pdf);
+        if ($relativePath === null) {
             abort(404, 'Dokumen PDF tidak ditemukan.');
         }
 
-        $safeFileName = basename($announcement->file_pdf);
-        $relativePath = 'documents/' . $safeFileName;
-
-        if (! Storage::disk('public')->exists($relativePath)) {
+        $absolutePath = $this->resolveVerifiedAbsolutePdfPath($relativePath);
+        if ($absolutePath === null) {
             abort(404, 'Berkas dokumen tidak tersedia di server.');
         }
 
-        $absolutePath = Storage::disk('public')->path($relativePath);
-        $downloadName = 'Pengumuman-' . $announcement->id . '.pdf';
+        $downloadName = 'Pengumuman-' . (int) $announcement->id . '.pdf';
         $disposition  = $request->boolean('download') ? 'attachment' : 'inline';
+        $cacheControl = $announcement->status === 'draft'
+            ? 'no-store, no-cache, must-revalidate, max-age=0'
+            : 'private, max-age=300';
 
         return response()->file($absolutePath, [
-            'Content-Type'           => 'application/pdf',
-            'Content-Disposition'    => $disposition . '; filename="' . $downloadName . '"',
-            'X-Content-Type-Options' => 'nosniff',
+            'Content-Type'            => 'application/pdf',
+            'Content-Disposition'     => $disposition . '; filename="' . $downloadName . '"',
+            'X-Content-Type-Options'  => 'nosniff',
+            'X-Frame-Options'         => 'SAMEORIGIN',
+            'Cache-Control'           => $cacheControl,
+            'Content-Security-Policy' => "default-src 'none'; object-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
         ]);
     }
 
@@ -209,8 +263,21 @@ class AnnouncementController extends Controller
                 ]);
             }
 
+            if ($this->hasDangerousPdfContent($uploaded)) {
+                ActivityLogger::record(
+                    $request,
+                    'MALICIOUS_PDF_BLOCKED',
+                    'WARNING',
+                    'File PDF ditolak saat tambah pengumuman karena mengandung skrip/konten aktif berbahaya.'
+                );
+
+                return back()->withInput()->withErrors([
+                    'file_pdf' => 'File PDF ditolak karena terdeteksi mengandung skrip atau konten aktif yang tidak diizinkan.',
+                ]);
+            }
+
             $fileHash = hash_file('sha256', $uploaded->getRealPath()) ?: null;
-            $pdfPath  = $uploaded->store('documents', 'public');
+            $pdfPath  = $uploaded->store('documents', 'local');
         }
 
         $announcement = Announcement::create([
@@ -298,12 +365,23 @@ class AnnouncementController extends Controller
                 ]);
             }
 
-            if ($pdfPath && Storage::disk('public')->exists($pdfPath)) {
-                Storage::disk('public')->delete($pdfPath);
+            if ($this->hasDangerousPdfContent($uploaded)) {
+                ActivityLogger::record(
+                    $request,
+                    'MALICIOUS_PDF_BLOCKED',
+                    'WARNING',
+                    "File PDF dengan skrip/konten aktif ditolak saat update pengumuman #{$id}."
+                );
+
+                return back()->withInput()->withErrors([
+                    'file_pdf' => 'File PDF ditolak karena terdeteksi mengandung skrip atau konten aktif yang tidak diizinkan.',
+                ]);
             }
 
+            $this->deleteStoredPdf($pdfPath);
+
             $fileHash = hash_file('sha256', $uploaded->getRealPath()) ?: null;
-            $pdfPath  = $uploaded->store('documents', 'public');
+            $pdfPath  = $uploaded->store('documents', 'local');
         }
 
         $announcement->update([
@@ -340,9 +418,7 @@ class AnnouncementController extends Controller
         $title    = $announcement->title;
         $category = $announcement->category;
 
-        if ($announcement->file_pdf && Storage::disk('public')->exists($announcement->file_pdf)) {
-            Storage::disk('public')->delete($announcement->file_pdf);
-        }
+        $this->deleteStoredPdf($announcement->file_pdf);
         $announcement->delete();
 
         ActivityLogger::record(

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ActivityLogController extends Controller
@@ -125,6 +126,9 @@ class ActivityLogController extends Controller
         $targetUser->password = (string) $request->input('password');
         $targetUser->save();
 
+        // Gugurkan segera token sesi tunggal aktif agar endpoint lain (mis. /dokumen) langsung menolak sesi lama
+        Cache::forget("active_session_user_{$targetUser->id}");
+
         ActivityLogger::record(
             $request,
             'UPDATE_CATEGORY_PASSWORD',
@@ -153,8 +157,14 @@ class ActivityLogController extends Controller
             $handle = fopen('php://output', 'w');
             fputcsv($handle, ['ID', 'Waktu', 'Email', 'Role', 'Aksi', 'Status', 'IP Address', 'User Agent']);
 
-            ActivityLog::orderByDesc('id')->limit(1000)->chunk(200, function ($rows) use ($handle) {
+            $maxRows  = 1000;
+            $exported = 0;
+
+            ActivityLog::orderByDesc('id')->chunk(200, function ($rows) use ($handle, $maxRows, &$exported) {
                 foreach ($rows as $row) {
+                    if ($exported >= $maxRows) {
+                        return false;
+                    }
                     fputcsv($handle, [
                         $row->id,
                         optional($row->created_at)->format('Y-m-d H:i:s'),
@@ -165,7 +175,9 @@ class ActivityLogController extends Controller
                         self::neutralizeCsvCell((string) ($row->ip_address ?? '')),
                         self::neutralizeCsvCell((string) ($row->user_agent ?? '')),
                     ]);
+                    $exported++;
                 }
+                return $exported < $maxRows;
             });
 
             fclose($handle);
@@ -177,9 +189,17 @@ class ActivityLogController extends Controller
 
     private static function neutralizeCsvCell(string $value): string
     {
-        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        if ($value === '') {
+            return $value;
+        }
+
+        $danger  = ['=', '+', '-', '@', "\t", "\r", "\n"];
+        $trimmed = ltrim($value, " \t\r\n");
+
+        if (in_array($value[0], $danger, true) || ($trimmed !== '' && in_array($trimmed[0], $danger, true))) {
             return "'" . $value;
         }
+
         return $value;
     }
 }

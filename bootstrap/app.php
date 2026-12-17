@@ -11,9 +11,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->web(append: [
-            \App\Http\Middleware\SecurityHeaders::class,
-        ]);
+        // Global middleware agar respons 404/error/healthcheck (/up) juga menerima security headers
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
+        $trustedProxies = env('TRUSTED_PROXIES');
+        if (is_string($trustedProxies) && trim($trustedProxies) !== '') {
+            $proxies = trim($trustedProxies) === '*'
+                ? '*'
+                : array_values(array_filter(array_map('trim', explode(',', $trustedProxies))));
+            $middleware->trustProxies(at: $proxies);
+        }
 
         $middleware->alias([
             'admin.auth'  => \App\Http\Middleware\AdminAuthenticate::class,

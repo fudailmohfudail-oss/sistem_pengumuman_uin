@@ -3,133 +3,244 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Papan Pengumuman Resmi - UIN Datokarama Palu</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --uin-green: #0b4619;
-            --uin-green-dark: #073111;
-            --uin-green-light: #e8f5e9;
-            --uin-border: #c8e6c9;
-        }
-        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #1e293b; }
-        .navbar { background: #ffffff !important; border-bottom: 2px solid #e2e8f0; }
-        .hero-section { background: linear-gradient(135deg, var(--uin-green-dark), var(--uin-green)); color: white; padding: 60px 0; border-bottom: 4px solid #a37000; margin-bottom: 40px; }
-        .card-announcement { border: none; border-radius: 12px; background: #ffffff; transition: transform 0.2s ease, box-shadow 0.2s ease; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04); border-left: 4px solid #cbd5e1; }
-        .card-announcement:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08); }
-        .border-priority { border-left-color: var(--uin-green) !important; background-color: var(--uin-green-light); }
-        .badge-category { background-color: var(--uin-green-light); color: var(--uin-green); font-weight: 600; border: 1px solid var(--uin-border); }
-        .btn-uin { background-color: #0d6efd; color: #ffffff; font-weight: 600; }
-        .btn-uin:hover { background-color: #0b5ed7; color: #ffffff; }
-    </style>
+    <title>Papan Pengumuman Resmi &mdash; UIN Datokarama Palu</title>
+    @include('partials.head-assets')
 </head>
 <body>
+    @include('partials.public-masthead')
 
-    <nav class="navbar navbar-expand-lg navbar-light sticky-top shadow-sm">
-        <div class="container py-2">
-            <a class="navbar-brand fw-bold text-dark fs-5 d-flex align-items-center gap-2" href="{{ route('user.index') }}">
-                <span style="color: var(--uin-green);">UIN DATOKARAMA</span> <span class="text-secondary fw-normal fs-6">| Papan Informasi</span>
-            </a>
-            <div class="ms-auto">
-                <a href="{{ route('admin.login') }}" class="btn btn-outline-dark btn-sm px-4 rounded-pill fw-semibold">Login Admin</a>
-            </div>
-        </div>
-    </nav>
+    @php
+        $currentSearch   = $search ?? '';
+        $currentCategory = $category ?? '';
+        $categories      = [
+            ''              => ['label' => 'Semua', 'desc' => 'Seluruh pengumuman resmi'],
+            'Akademik'      => ['label' => 'Akademik', 'desc' => 'Perkuliahan, jadwal & kalender'],
+            'Kemahasiswaan' => ['label' => 'Kemahasiswaan', 'desc' => 'Kegiatan, organisasi & layanan'],
+            'Beasiswa'      => ['label' => 'Beasiswa', 'desc' => 'Bantuan pendidikan & seleksi'],
+            'Umum'          => ['label' => 'Umum', 'desc' => 'Surat edaran & informasi kampus'],
+        ];
+    @endphp
 
-    <div class="hero-section text-center">
-        <div class="container">
-            <h1 class="fw-bold display-6 mb-2">Papan Pengumuman Resmi</h1>
-            <p class="text-white-50 fs-6 mb-4">Pusat informasi akademik, surat edaran, dan pengumuman resmi civitas akademika UIN Datokarama Palu.</p>
-
-            <div class="row justify-content-center">
-                <div class="col-md-8">
-                    <form action="{{ route('user.index') }}" method="GET" class="row g-2 justify-content-center">
-                        <div class="col-md-5">
-                            <input type="text" name="search" class="form-control rounded-pill px-3 py-2 border-0 shadow-sm" placeholder="Cari informasi atau nomor surat..." value="{{ $search ?? '' }}">
-                        </div>
-                        <div class="col-md-3">
-                            <select name="category" class="form-select rounded-pill px-3 py-2 border-0 shadow-sm">
-                                <option value="">Semua Kategori</option>
-                                <option value="Akademik" {{ ($category ?? '') == 'Akademik' ? 'selected' : '' }}>Akademik</option>
-                                <option value="Kemahasiswaan" {{ ($category ?? '') == 'Kemahasiswaan' ? 'selected' : '' }}>Kemahasiswaan</option>
-                                <option value="Beasiswa" {{ ($category ?? '') == 'Beasiswa' ? 'selected' : '' }}>Beasiswa</option>
-                                <option value="Umum" {{ ($category ?? '') == 'Umum' ? 'selected' : '' }}>Umum</option>
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <button type="submit" class="btn btn-uin w-100 rounded-pill py-2 shadow-sm">Saring</button>
-                        </div>
-                    </form>
+    <main class="site-main">
+        <section class="gazette-header">
+            <div class="container">
+                <div class="row align-items-end gy-3">
+                    <div class="col-lg-8">
+                        <span class="kicker">Lembaran Informasi &amp; Surat Edaran</span>
+                        <h1 class="gazette-heading">Pengumuman Resmi</h1>
+                        <p class="gazette-lead">
+                            Publikasi resmi akademik, kemahasiswaan, beasiswa, dan surat edaran untuk seluruh sivitas akademika UIN Datokarama Palu.
+                        </p>
+                    </div>
+                    <div class="col-lg-4 text-lg-end">
+                        <span class="text-xs-mono text-muted-ink">
+                            Menampilkan {{ $announcements->total() }} dokumen terpublikasi
+                        </span>
+                    </div>
                 </div>
             </div>
-        </div>
-    </div>
+        </section>
 
-    <div class="container mb-5">
-        <div class="row justify-content-center">
-            <div class="col-lg-8">
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm mb-4 small" role="alert">
-                        {{ session('success') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <section class="filter-bar" aria-label="Filter dan Pencarian">
+            <div class="container">
+                <div class="row align-items-center gy-3">
+                    <div class="col-lg-7">
+                        <nav class="filter-tabs" aria-label="Kategori Pengumuman">
+                            @foreach($categories as $key => $meta)
+                                @php
+                                    $tabParams = array_filter([
+                                        'category' => $key !== '' ? $key : null,
+                                        'search'   => $currentSearch !== '' ? $currentSearch : null,
+                                    ]);
+                                @endphp
+                                <a
+                                    href="{{ route('user.index', $tabParams) }}"
+                                    class="filter-tab {{ $currentCategory === $key ? 'is-active' : '' }}"
+                                    @if($currentCategory === $key) aria-current="page" @endif
+                                >
+                                    {{ $meta['label'] }}
+                                </a>
+                            @endforeach
+                        </nav>
                     </div>
-                @endif
-
-                @if(session('error'))
-                    <div class="alert alert-warning alert-dismissible fade show rounded-3 shadow-sm mb-4 small" role="alert">
-                        {{ session('error') }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
-                @elseif(request('session_notice') === 'timeout')
-                    <div class="alert alert-warning alert-dismissible fade show rounded-3 shadow-sm mb-4 small" role="alert">
-                        Sesi admin berakhir otomatis karena layar diam (tidak ada aktivitas) selama 15 menit. Silakan klik <strong>Login Admin</strong> untuk masuk kembali.
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
-                @endif
-
-                @forelse($announcements as $item)
-                    <div class="card card-announcement p-4 mb-4 {{ $item->is_priority ? 'border-priority' : '' }}">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <div>
-                                @if($item->is_priority)
-                                    <span class="badge bg-success text-white me-2 fw-bold">PENTING</span>
-                                @endif
-                                <span class="badge badge-category px-3 py-1 rounded-pill">{{ $item->category }}</span>
+                    <div class="col-lg-5">
+                        <form action="{{ route('user.index') }}" method="GET" class="search-inline" role="search">
+                            @if($currentCategory !== '')
+                                <input type="hidden" name="category" value="{{ $currentCategory }}">
+                            @endif
+                            <div class="search-input-wrap">
+                                <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                </svg>
+                                <label for="publicSearch" class="visually-hidden">Cari pengumuman atau nomor surat</label>
+                                <input
+                                    type="search"
+                                    id="publicSearch"
+                                    name="search"
+                                    class="form-control form-control-sm"
+                                    placeholder="Cari judul atau nomor surat..."
+                                    value="{{ $currentSearch }}"
+                                    maxlength="100"
+                                >
                             </div>
-                            <small class="text-muted fw-medium">{{ $item->created_at->format('d M Y, H:i') }} WITA</small>
-                        </div>
-                        <h3 class="card-title fw-bold text-dark fs-4 mb-2">{{ $item->title }}</h3>
-                        
-                        @if($item->document_number)
-                            <p class="text-muted small mb-2">Nomor Surat: {{ $item->document_number }} | Penerbit: {{ $item->publisher ?? 'UIN Datokarama Palu' }}</p>
-                        @endif
-
-                        <p class="card-text text-secondary mb-3 text-truncate">{{ $item->content }}</p>
-                        <div>
-                            <a href="{{ route('user.show', $item->id) }}" class="text-dark fw-bold text-decoration-none small">Baca Selengkapnya &rarr;</a>
-                        </div>
+                            <button type="submit" class="btn-pine btn-compact">Cari</button>
+                            @if($currentSearch !== '' || $currentCategory !== '')
+                                <a href="{{ route('user.index') }}" class="btn-outline-pine btn-compact" title="Reset filter">Reset</a>
+                            @endif
+                        </form>
                     </div>
-                @empty
-                    <div class="card card-announcement text-center py-5">
-                        <div class="card-body">
-                            <h5 class="fw-bold text-dark">Informasi Tidak Ditemukan</h5>
-                            <p class="text-muted small mb-0">Belum ada pengumuman yang sesuai dengan pencarian Anda.</p>
-                        </div>
-                    </div>
-                @endforelse
-
-                <div class="d-flex justify-content-center mt-4">
-                    {{ $announcements->links('pagination::bootstrap-5') }}
                 </div>
             </div>
+        </section>
+
+        <div class="container py-4 py-md-5">
+            @if(session('success'))
+                <div class="notice notice-success alert alert-dismissible fade show mb-4" role="alert">
+                    <div>{{ session('success') }}</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                </div>
+            @endif
+
+            @if(session('error'))
+                <div class="notice notice-warning alert alert-dismissible fade show mb-4" role="alert">
+                    <div>{{ session('error') }}</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                </div>
+            @elseif(request('session_notice') === 'timeout')
+                <div class="notice notice-warning alert alert-dismissible fade show mb-4" role="alert">
+                    <div>Sesi admin berakhir otomatis karena tidak ada aktivitas selama 15 menit. Gunakan menu <strong>Portal Admin</strong> untuk masuk kembali.</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                </div>
+            @endif
+
+            <div class="row g-4">
+                <div class="col-lg-8">
+                    <div class="ledger-sheet">
+                        @forelse($announcements as $item)
+                            <article class="ledger-item {{ $item->is_priority ? 'is-priority' : '' }}">
+                                <div class="ledger-meta">
+                                    <div class="ledger-meta-left">
+                                        @if($item->is_priority)
+                                            <span class="tag-priority">Prioritas</span>
+                                        @endif
+                                        <span class="tag-category">{{ $item->category }}</span>
+                                        @if($item->document_number)
+                                            <span class="ledger-docnum">{{ $item->document_number }}</span>
+                                        @endif
+                                    </div>
+                                    <time class="ledger-date" datetime="{{ $item->created_at->toIso8601String() }}">
+                                        {{ $item->created_at->format('d M Y · H:i') }} WITA
+                                    </time>
+                                </div>
+
+                                <h2 class="ledger-title">
+                                    <a href="{{ route('user.show', $item->id) }}">{{ $item->title }}</a>
+                                </h2>
+
+                                <p class="ledger-excerpt">{{ $item->content }}</p>
+
+                                <div class="ledger-foot">
+                                    <div class="d-flex align-items-center flex-wrap gap-3">
+                                        <span>{{ $item->publisher ?? 'UIN Datokarama Palu' }}</span>
+                                        @if($item->file_pdf)
+                                            <span class="d-inline-flex align-items-center gap-1 text-xs-mono">
+                                                <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                                                </svg>
+                                                Lampiran PDF
+                                            </span>
+                                        @endif
+                                    </div>
+                                    <a href="{{ route('user.show', $item->id) }}" class="ledger-readmore">
+                                        <span>Baca selengkapnya</span>
+                                        <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                                        </svg>
+                                    </a>
+                                </div>
+                            </article>
+                        @empty
+                            <div class="empty-state">
+                                <div class="empty-state-icon" aria-hidden="true">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                    </svg>
+                                </div>
+                                <h2 class="font-serif h5 fw-semibold mb-1">Tidak Ada Pengumuman Ditemukan</h2>
+                                <p class="text-muted-ink small mb-3">
+                                    @if($currentSearch !== '' || $currentCategory !== '')
+                                        Belum ada dokumen yang cocok dengan filter atau kata kunci pencarian Anda.
+                                    @else
+                                        Belum ada pengumuman yang dipublikasikan saat ini.
+                                    @endif
+                                </p>
+                                @if($currentSearch !== '' || $currentCategory !== '')
+                                    <a href="{{ route('user.index') }}" class="btn-outline-pine btn-compact">Tampilkan Semua</a>
+                                @endif
+                            </div>
+                        @endforelse
+                    </div>
+
+                    @if($announcements->hasPages())
+                        <div class="mt-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <span class="text-xs-mono text-muted-ink">
+                                Halaman {{ $announcements->currentPage() }} dari {{ $announcements->lastPage() }}
+                            </span>
+                            <div>
+                                {{ $announcements->onEachSide(1)->links('pagination::bootstrap-5') }}
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
+                <aside class="col-lg-4" aria-label="Informasi Tambahan">
+                    <div class="sidebar-sticky">
+                        <div class="panel-box">
+                            <div class="panel-box-header">
+                                <h2 class="panel-box-title">Kanal Informasi</h2>
+                            </div>
+                            <div class="panel-box-body py-1">
+                                <ul class="channel-list">
+                                    @foreach($categories as $key => $meta)
+                                        @if($key !== '')
+                                            <li>
+                                                <a href="{{ route('user.index', ['category' => $key]) }}" class="channel-link {{ $currentCategory === $key ? 'is-active' : '' }}">
+                                                    <span>
+                                                        {{ $meta['label'] }}
+                                                        <span class="channel-desc">{{ $meta['desc'] }}</span>
+                                                    </span>
+                                                    <svg class="icon-svg text-muted-ink" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                        <polyline points="9 18 15 12 9 6"/>
+                                                    </svg>
+                                                </a>
+                                            </li>
+                                        @endif
+                                    @endforeach
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="panel-box">
+                            <div class="panel-box-header">
+                                <h2 class="panel-box-title">Keaslian Dokumen</h2>
+                            </div>
+                            <div class="panel-box-body">
+                                <p class="small text-secondary-ink mb-2">
+                                    Setiap lampiran PDF resmi dilengkapi sidik jari kriptografis <span class="code-inline">SHA-256</span> pada halaman detail untuk memverifikasi bahwa berkas tidak mengalami perubahan.
+                                </p>
+                                <p class="small text-muted-ink mb-0">
+                                    Dokumen dipublikasikan langsung oleh administrator dan perwakilan unit/kategori resmi UIN Datokarama Palu.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+            </div>
         </div>
-    </div>
+    </main>
 
-    <footer class="text-center py-4 bg-white border-top text-muted small">
-        <p class="mb-0">&copy; 2026 Universitas Islam Negeri (UIN) Datokarama Palu. Hak Cipta Dilindungi.</p>
-    </footer>
+    @include('partials.public-footer')
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
 </body>
 </html>

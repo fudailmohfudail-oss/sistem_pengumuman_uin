@@ -29,15 +29,15 @@ class CategoryAccountSeeder extends Seeder
             if (User::where('category', $category)->orWhere('email', $email)->exists()) {
                 continue; // sudah ada, lewati
             }
-            $plain = Str::random(10);
-            User::create([
-                'name'     => 'Perwakilan ' . $category,
-                'email'    => $email,
-                'password' => $plain, // otomatis di-hash oleh cast 'hashed' di model User
-                'role'     => 'category_admin',
-                'category' => $category,
-            ]);
-            $rows[] = [$category, $email, $plain];
+            $plain          = Str::password(14);
+            $user           = new User();
+            $user->name     = 'Perwakilan ' . $category;
+            $user->email    = $email;
+            $user->password = $plain; // otomatis di-hash oleh cast 'hashed' di model User
+            $user->role     = 'category_admin';
+            $user->category = $category;
+            $user->save();
+            $rows[]         = [$category, $email, $plain];
         }
 
         if ($rows) {

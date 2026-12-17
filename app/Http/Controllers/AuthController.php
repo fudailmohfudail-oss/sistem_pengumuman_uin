@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\OtpCode;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\AdminSessionValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -30,44 +31,7 @@ class AuthController extends Controller
 
     private function isAuthenticatedAdmin(Request $request): bool
     {
-        if (! session('admin_logged_in') || ! session('admin_user_id')) {
-            return false;
-        }
-
-        $now        = time();
-        $lastActive = (int) session('session_last_activity', 0);
-        $createdAt  = (int) session('session_created_at', 0);
-
-        if (($lastActive > 0 && ($now - $lastActive) > self::IDLE_TIMEOUT_SECONDS) ||
-            ($createdAt > 0 && ($now - $createdAt) > self::ABSOLUTE_TIMEOUT_SECONDS)) {
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-            return false;
-        }
-
-        $expectedUaHash = (string) session('session_ua_hash', '');
-        $currentUaHash  = hash('sha256', (string) ($request->userAgent() ?? ''));
-        if ($expectedUaHash === '' || ! hash_equals($expectedUaHash, $currentUaHash)) {
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-            return false;
-        }
-
-        $userId       = (int) session('admin_user_id');
-        $sessionToken = (string) session('active_session_token', '');
-        $latestToken  = (string) Cache::get("active_session_user_{$userId}", '');
-
-        if ($sessionToken === '' || $latestToken === '' || ! hash_equals($latestToken, $sessionToken)) {
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-            return false;
-        }
-
-        if (session('admin_role') === 'super') {
-            return (bool) session('admin_otp_verified');
-        }
-
-        return session('admin_role') === 'category';
+        return AdminSessionValidator::validate($request, false)['valid'];
     }
 
     // Tampilkan Halaman Login Admin
@@ -532,7 +496,7 @@ class AuthController extends Controller
 
     private function isOtpDemoMode(): bool
     {
-        return config('app.env') === 'local' && (bool) config('auth.otp_demo_mode', true);
+        return config('app.env') === 'local' && (bool) config('auth.otp_demo_mode', false);
     }
 
     private function maskEmail(string $email): string
